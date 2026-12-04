@@ -2,11 +2,12 @@
 
 RESTful API berbasis **Node.js**, **Express.js**, dan **MySQL** untuk aplikasi manajemen presensi & kelas perkuliahan **HadirKu**.
 
-## Progres Pengembangan (Minggu 1)
-- [x] Perancangan & implementasi skema basis data relasional MySQL (hadirku_db)
-- [x] Autentikasi & otorisasi berbasis JWT (Access Token & Refresh Token) + validasi domain akademik (*.ac.id)
-- [x] Modul CRUDS Mata Kuliah & Manajemen Peserta Kelas
-- [x] Modul Manajemen Sesi Pertemuan & auto-close jadwal presensi
-- [x] Modul Presensi Mandiri Mahasiswa & Absen Panggil Dosen
-- [x] Modul CRUDS Tugas Perkuliahan & Validasi Tenggat Waktu (*Hard Cutoff*)
-- [x] Modul Rekapitulasi Kehadiran, Manajemen Mahasiswa, & Profil Pengguna
+## Progress Mingguan (Weekly Progress)
+
+Berikut adalah linimasa pengembangan REST API **HadirKu** yang direkonstruksi secara riil berdasarkan riwayat *git commit*:
+
+### 📅 Minggu 1 (4 Desember 2026)
+- **Inisialisasi Proyek & Skema Basis Data** (`4ca4530`, `056b521`): Inisialisasi proyek Node.js/Express, `.gitignore`, skema relasional 7 tabel MySQL (`database/schema.sql`), pool koneksi database (`config/db.js`), serta middleware verifikasi JWT & role (`middlewares/authMiddleware.js`).
+- **Sistem Autentikasi & Otorisasi** (`0c45ed9`): Implementasi register dengan validasi domain akademik (`*.ac.id`), login, refresh token, dan logout berbasis JWT.
+- **Modul Mata Kuliah, Sesi, & Presensi** (`c80f079`, `80670cd`, `f54e42f`): Implementasi CRUDS mata kuliah & pendaftaran peserta kelas, manajemen sesi pertemuan dengan *auto-close* jadwal, serta presensi mandiri mahasiswa & absen panggil dosen.
+- **Modul Tugas, Rekapitulasi, & Profil** (`24fd4c2`, `4daa819`): Implementasi CRUDS tugas dengan validasi tenggat waktu (*hard cutoff*), rekapitulasi persentase kehadiran per kelas, manajemen data mahasiswa, dan profil pengguna.
