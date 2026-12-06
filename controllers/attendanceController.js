@@ -1,6 +1,5 @@
 const db = require('../config/db');
 
-// Ambil daftar kehadiran seluruh peserta pada satu sesi pertemuan
 exports.getSessionAttendances = async (req, res) => {
   try {
     const { sessionId } = req.params;
@@ -11,15 +10,21 @@ exports.getSessionAttendances = async (req, res) => {
 
     const session = sessions[0];
     const [rows] = await db.query(
-      `SELECT u.id AS mahasiswa_id, u.nama_lengkap, u.nim_nidn,
+      `SELECT COALESCE(a.id, 0) AS id,
+              ? AS session_id,
+              u.id AS mahasiswa_id,
+              u.nama_lengkap,
+              u.nim_nidn,
               COALESCE(a.status, 'ALPA') AS status,
-              a.recorded_by, a.keterangan, a.checked_in_at
+              a.catatan,
+              a.waktu_presensi,
+              COALESCE(a.input_by, 'DOSEN') AS input_by
        FROM course_enrollments ce
        JOIN users u ON ce.mahasiswa_id = u.id
        LEFT JOIN attendances a ON a.session_id = ? AND a.mahasiswa_id = u.id
        WHERE ce.course_id = ?
        ORDER BY u.nim_nidn ASC`,
-      [sessionId, session.course_id]
+      [Number(sessionId), sessionId, session.course_id]
     );
 
     res.json({ session, data: rows });
@@ -28,13 +33,11 @@ exports.getSessionAttendances = async (req, res) => {
   }
 };
 
-// Presensi mandiri oleh MAHASISWA
 exports.selfCheckIn = async (req, res) => {
   try {
     const { sessionId } = req.params;
     const mahasiswaId = req.user.id;
 
-    // Auto-close jika waktu sudah melewati jam tutup
     await db.query(
       `UPDATE class_sessions 
        SET status = 'CLOSED' 
@@ -49,13 +52,12 @@ exports.selfCheckIn = async (req, res) => {
 
     const session = sessions[0];
     if (session.status !== 'OPEN') {
-      return res.status(400).json({ message: 'Sesi presensi sudah ditutup.' });
+      return res.status(403).json({ message: 'Sesi presensi sudah ditutup (CLOSED).' });
     }
     if (session.mode_presensi !== 'MANDIRI') {
-      return res.status(400).json({ message: 'Sesi ini menggunakan mode Absen Panggil oleh dosen.' });
+      return res.status(403).json({ message: 'Sesi ini menggunakan mode Absen Panggil oleh dosen.' });
     }
 
-    // Pastikan mahasiswa terdaftar di mata kuliah tersebut
     const [enrolled] = await db.query(
       'SELECT id FROM course_enrollments WHERE course_id = ? AND mahasiswa_id = ?',
       [session.course_id, mahasiswaId]
@@ -65,9 +67,9 @@ exports.selfCheckIn = async (req, res) => {
     }
 
     await db.query(
-      `INSERT INTO attendances (session_id, mahasiswa_id, status, recorded_by, checked_in_at)
+      `INSERT INTO attendances (session_id, mahasiswa_id, status, input_by, waktu_presensi)
        VALUES (?, ?, 'HADIR', 'MAHASISWA', NOW())
-       ON DUPLICATE KEY UPDATE status = 'HADIR', recorded_by = 'MAHASISWA', checked_in_at = NOW()`,
+       ON DUPLICATE KEY UPDATE status = 'HADIR', input_by = 'MAHASISWA', waktu_presensi = NOW()`,
       [sessionId, mahasiswaId]
     );
 
@@ -77,11 +79,10 @@ exports.selfCheckIn = async (req, res) => {
   }
 };
 
-// Input / koreksi presensi oleh DOSEN (Absen Panggil atau ubah status IZIN/SAKIT/ALPA/HADIR)
 exports.recordByDosen = async (req, res) => {
   try {
     const { sessionId } = req.params;
-    const { mahasiswa_id, status, keterangan } = req.body;
+    const { mahasiswa_id, status, catatan } = req.body;
 
     const validStatuses = ['HADIR', 'IZIN', 'SAKIT', 'ALPA'];
     if (!mahasiswa_id || !validStatuses.includes(status)) {
@@ -89,10 +90,10 @@ exports.recordByDosen = async (req, res) => {
     }
 
     await db.query(
-      `INSERT INTO attendances (session_id, mahasiswa_id, status, recorded_by, keterangan, checked_in_at)
-       VALUES (?, ?, ?, 'DOSEN', ?, NOW())
-       ON DUPLICATE KEY UPDATE status = VALUES(status), recorded_by = 'DOSEN', keterangan = VALUES(keterangan), checked_in_at = NOW()`,
-      [sessionId, mahasiswa_id, status, keterangan || null]
+      `INSERT INTO attendances (session_id, mahasiswa_id, status, catatan, input_by, waktu_presensi)
+       VALUES (?, ?, ?, ?, 'DOSEN', NOW())
+       ON DUPLICATE KEY UPDATE status = VALUES(status), catatan = VALUES(catatan), input_by = 'DOSEN', waktu_presensi = NOW()`,
+      [sessionId, mahasiswa_id, status, catatan || null]
     );
 
     res.json({ message: `Status kehadiran mahasiswa diperbarui menjadi ${status}.` });
