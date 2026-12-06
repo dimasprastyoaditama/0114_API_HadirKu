@@ -1,7 +1,6 @@
 const bcrypt = require('bcrypt');
 const db = require('../config/db');
 
-// Rekapitulasi kehadiran per mahasiswa dalam satu mata kuliah (untuk tabel & ekspor CSV/TXT)
 exports.getCourseAttendanceRecap = async (req, res) => {
   try {
     const { courseId } = req.params;
@@ -53,7 +52,6 @@ exports.getCourseAttendanceRecap = async (req, res) => {
   }
 };
 
-// Ambil daftar seluruh akun mahasiswa (untuk pencarian & manajemen oleh DOSEN)
 exports.getAllStudents = async (req, res) => {
   try {
     const { search = '' } = req.query;
@@ -71,7 +69,6 @@ exports.getAllStudents = async (req, res) => {
   }
 };
 
-// Tambah akun mahasiswa baru oleh DOSEN
 exports.createStudent = async (req, res) => {
   try {
     const { email, password, nama_lengkap, nim_nidn, prodi } = req.body;
@@ -96,7 +93,6 @@ exports.createStudent = async (req, res) => {
   }
 };
 
-// Ubah data akun mahasiswa oleh DOSEN
 exports.updateStudent = async (req, res) => {
   try {
     const { id } = req.params;
@@ -114,7 +110,6 @@ exports.updateStudent = async (req, res) => {
   }
 };
 
-// Hapus akun mahasiswa oleh DOSEN
 exports.deleteStudent = async (req, res) => {
   try {
     const { id } = req.params;
@@ -128,7 +123,6 @@ exports.deleteStudent = async (req, res) => {
   }
 };
 
-// Ambil & edit profil pengguna yang sedang login
 exports.getMyProfile = async (req, res) => {
   try {
     const [rows] = await db.query(
@@ -143,11 +137,19 @@ exports.getMyProfile = async (req, res) => {
 
 exports.updateMyProfile = async (req, res) => {
   try {
-    const { nama_lengkap, nim_nidn, prodi } = req.body;
-    await db.query(
-      'UPDATE users SET nama_lengkap = ?, nim_nidn = ?, prodi = ? WHERE id = ?',
-      [nama_lengkap, nim_nidn || null, prodi || null, req.user.id]
-    );
+    const { nama_lengkap, nim_nidn, prodi, password } = req.body;
+    if (password && password.trim().length > 0) {
+      const passwordHash = await bcrypt.hash(password, 10);
+      await db.query(
+        'UPDATE users SET nama_lengkap = ?, nim_nidn = ?, prodi = ?, password_hash = ? WHERE id = ?',
+        [nama_lengkap, nim_nidn || null, prodi || null, passwordHash, req.user.id]
+      );
+    } else {
+      await db.query(
+        'UPDATE users SET nama_lengkap = ?, nim_nidn = ?, prodi = ? WHERE id = ?',
+        [nama_lengkap, nim_nidn || null, prodi || null, req.user.id]
+      );
+    }
     res.json({ message: 'Profil berhasil diperbarui.' });
   } catch (err) {
     res.status(500).json({ message: 'Gagal memperbarui profil.', error: err.message });
