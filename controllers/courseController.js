@@ -13,9 +13,9 @@ exports.getAllCourses = async (req, res) => {
         (SELECT COUNT(*) FROM course_enrollments ce WHERE ce.course_id = c.id) AS total_mahasiswa
         FROM courses c
         JOIN users u ON c.dosen_id = u.id
-        WHERE c.dosen_id = ? AND (c.kode_mk LIKE ? OR c.nama_mk LIKE ?)
+        WHERE c.dosen_id = ? AND (c.kode_mk LIKE ? OR c.nama_mk LIKE ? OR c.ruang LIKE ?)
       `;
-      params = [req.user.id, keyword, keyword];
+      params = [req.user.id, keyword, keyword, keyword];
     } else {
       query = `
         SELECT c.*, u.nama_lengkap AS nama_dosen,
@@ -23,9 +23,9 @@ exports.getAllCourses = async (req, res) => {
         FROM courses c
         JOIN course_enrollments ce ON ce.course_id = c.id
         JOIN users u ON c.dosen_id = u.id
-        WHERE ce.mahasiswa_id = ? AND (c.kode_mk LIKE ? OR c.nama_mk LIKE ?)
+        WHERE ce.mahasiswa_id = ? AND (c.kode_mk LIKE ? OR c.nama_mk LIKE ? OR c.ruang LIKE ?)
       `;
-      params = [req.user.id, keyword, keyword];
+      params = [req.user.id, keyword, keyword, keyword];
     }
 
     if (semester) {
@@ -45,7 +45,8 @@ exports.getCourseById = async (req, res) => {
   try {
     const { id } = req.params;
     const [courses] = await db.query(
-      `SELECT c.*, u.nama_lengkap AS nama_dosen 
+      `SELECT c.*, u.nama_lengkap AS nama_dosen,
+       (SELECT COUNT(*) FROM course_enrollments ce WHERE ce.course_id = c.id) AS total_mahasiswa
        FROM courses c JOIN users u ON c.dosen_id = u.id 
        WHERE c.id = ?`,
       [id]
@@ -55,7 +56,7 @@ exports.getCourseById = async (req, res) => {
     }
 
     const [students] = await db.query(
-      `SELECT u.id, u.nama_lengkap, u.nim_nidn, u.email, u.prodi, ce.enrolled_at
+      `SELECT u.id, u.nama_lengkap, u.nim_nidn, u.email, u.prodi, u.role
        FROM course_enrollments ce
        JOIN users u ON ce.mahasiswa_id = u.id
        WHERE ce.course_id = ?
@@ -71,15 +72,15 @@ exports.getCourseById = async (req, res) => {
 
 exports.createCourse = async (req, res) => {
   try {
-    const { kode_mk, nama_mk, sks, kelas, semester, tahun_ajaran, deskripsi } = req.body;
-    if (!kode_mk || !nama_mk || !kelas || !semester) {
-      return res.status(400).json({ message: 'Kode MK, nama MK, kelas, dan semester wajib diisi.' });
+    const { kode_mk, nama_mk, sks, semester, ruang, jadwal_hari_jam } = req.body;
+    if (!kode_mk || !nama_mk || !semester) {
+      return res.status(400).json({ message: 'Kode MK, nama MK, dan semester wajib diisi.' });
     }
 
     const [result] = await db.query(
-      `INSERT INTO courses (dosen_id, kode_mk, nama_mk, sks, kelas, semester, tahun_ajaran, deskripsi)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [req.user.id, kode_mk, nama_mk, sks || 2, kelas, semester, tahun_ajaran || '2026/2027', deskripsi || null]
+      `INSERT INTO courses (dosen_id, kode_mk, nama_mk, sks, semester, ruang, jadwal_hari_jam)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [req.user.id, kode_mk, nama_mk, sks || 2, semester, ruang || null, jadwal_hari_jam || null]
     );
 
     res.status(201).json({
@@ -88,7 +89,7 @@ exports.createCourse = async (req, res) => {
     });
   } catch (err) {
     if (err.code === 'ER_DUP_ENTRY') {
-      return res.status(409).json({ message: 'Kombinasi Kode MK dan Kelas pada semester ini sudah ada.' });
+      return res.status(409).json({ message: 'Kode mata kuliah sudah terdaftar.' });
     }
     res.status(500).json({ message: 'Gagal menambahkan mata kuliah.', error: err.message });
   }
@@ -97,13 +98,13 @@ exports.createCourse = async (req, res) => {
 exports.updateCourse = async (req, res) => {
   try {
     const { id } = req.params;
-    const { kode_mk, nama_mk, sks, kelas, semester, tahun_ajaran, deskripsi } = req.body;
+    const { kode_mk, nama_mk, sks, semester, ruang, jadwal_hari_jam } = req.body;
 
     const [result] = await db.query(
       `UPDATE courses 
-       SET kode_mk = ?, nama_mk = ?, sks = ?, kelas = ?, semester = ?, tahun_ajaran = ?, deskripsi = ?
+       SET kode_mk = ?, nama_mk = ?, sks = ?, semester = ?, ruang = ?, jadwal_hari_jam = ?
        WHERE id = ? AND dosen_id = ?`,
-      [kode_mk, nama_mk, sks, kelas, semester, tahun_ajaran, deskripsi || null, id, req.user.id]
+      [kode_mk, nama_mk, sks || 2, semester, ruang || null, jadwal_hari_jam || null, id, req.user.id]
     );
 
     if (result.affectedRows === 0) {
