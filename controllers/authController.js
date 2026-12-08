@@ -69,8 +69,8 @@ exports.login = async (req, res) => {
 
     res.json({
       message: 'Login berhasil.',
-      accessToken,
-      refreshToken,
+      access_token: accessToken,
+      refresh_token: refreshToken,
       user: {
         id: user.id,
         email: user.email,
@@ -87,24 +87,25 @@ exports.login = async (req, res) => {
 
 exports.refresh = async (req, res) => {
   try {
-    const { refreshToken } = req.body;
-    if (!refreshToken) return res.status(401).json({ message: 'Refresh token diperlukan.' });
+    const { refreshToken, refresh_token } = req.body;
+    const tokenToVerify = refresh_token || refreshToken;
+    if (!tokenToVerify) return res.status(401).json({ message: 'Refresh token diperlukan.' });
 
-    const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
+    const tokenHash = crypto.createHash('sha256').update(tokenToVerify).digest('hex');
     const [rows] = await db.query(
       'SELECT * FROM refresh_tokens WHERE token_hash = ? AND is_revoked = FALSE AND expires_at > NOW()',
       [tokenHash]
     );
     if (rows.length === 0) return res.status(403).json({ message: 'Refresh token tidak valid.' });
 
-    jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET, (err, decoded) => {
+    jwt.verify(tokenToVerify, process.env.JWT_REFRESH_SECRET, (err, decoded) => {
       if (err) return res.status(403).json({ message: 'Refresh token kedaluwarsa.' });
       const newAccessToken = jwt.sign(
         { id: decoded.id, email: decoded.email, role: decoded.role },
         process.env.JWT_ACCESS_SECRET,
         { expiresIn: '1h' }
       );
-      res.json({ accessToken: newAccessToken });
+      res.json({ access_token: newAccessToken });
     });
   } catch (err) {
     res.status(500).json({ message: 'Terjadi kesalahan server.', error: err.message });
@@ -113,9 +114,10 @@ exports.refresh = async (req, res) => {
 
 exports.logout = async (req, res) => {
   try {
-    const { refreshToken } = req.body;
-    if (refreshToken) {
-      const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
+    const { refreshToken, refresh_token } = req.body;
+    const tokenToRevoke = refresh_token || refreshToken;
+    if (tokenToRevoke) {
+      const tokenHash = crypto.createHash('sha256').update(tokenToRevoke).digest('hex');
       await db.query('UPDATE refresh_tokens SET is_revoked = TRUE WHERE token_hash = ?', [tokenHash]);
     }
     res.json({ message: 'Logout berhasil.' });
