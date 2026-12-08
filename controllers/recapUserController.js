@@ -150,7 +150,12 @@ exports.updateMyProfile = async (req, res) => {
         [nama_lengkap, nim_nidn || null, prodi || null, req.user.id]
       );
     }
-    res.json({ message: 'Profil berhasil diperbarui.' });
+
+    const [rows] = await db.query(
+      'SELECT id, email, nama_lengkap, nim_nidn, prodi, role FROM users WHERE id = ?',
+      [req.user.id]
+    );
+    res.json({ message: 'Profil berhasil diperbarui.', data: rows[0] });
   } catch (err) {
     res.status(500).json({ message: 'Gagal memperbarui profil.', error: err.message });
   }
