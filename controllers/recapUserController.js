@@ -69,22 +69,37 @@ exports.getAllStudents = async (req, res) => {
   }
 };
 
+const isAcademicEmail = (email) => /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.ac\.id$/i.test(email);
+
 exports.createStudent = async (req, res) => {
   try {
     const { email, password, nama_lengkap, nim_nidn, prodi } = req.body;
-    if (!email || !nama_lengkap || !nim_nidn) {
+    const cleanEmail = email ? email.trim() : '';
+    const cleanNama = nama_lengkap ? nama_lengkap.trim() : '';
+    const cleanNim = nim_nidn ? String(nim_nidn).trim() : '';
+    const cleanProdi = prodi ? prodi.trim() : null;
+
+    if (!cleanEmail || !cleanNama || !cleanNim) {
       return res.status(400).json({ message: 'Email, nama lengkap, dan NIM wajib diisi.' });
     }
-    if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.ac\.id$/i.test(email)) {
+    if (!isAcademicEmail(cleanEmail)) {
       return res.status(400).json({ message: 'Email wajib menggunakan domain akademik (*.ac.id).' });
     }
 
-    const passwordHash = await bcrypt.hash(password || nim_nidn, 10);
+    const passwordHash = await bcrypt.hash(password || cleanNim, 10);
     const [result] = await db.query(
       "INSERT INTO users (email, password_hash, nama_lengkap, nim_nidn, prodi, role) VALUES (?, ?, ?, ?, ?, 'MAHASISWA')",
-      [email, passwordHash, nama_lengkap, nim_nidn, prodi || null]
+      [cleanEmail, passwordHash, cleanNama, cleanNim, cleanProdi]
     );
-    res.status(201).json({ message: 'Akun mahasiswa berhasil dibuat.', id: result.insertId });
+    const [createdRows] = await db.query(
+      'SELECT id, email, nama_lengkap, nim_nidn, prodi, role, created_at FROM users WHERE id = ?',
+      [result.insertId]
+    );
+    res.status(201).json({
+      message: 'Akun mahasiswa berhasil dibuat.',
+      id: result.insertId,
+      data: createdRows[0]
+    });
   } catch (err) {
     if (err.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({ message: 'Email atau NIM sudah terdaftar.' });
@@ -96,16 +111,49 @@ exports.createStudent = async (req, res) => {
 exports.updateStudent = async (req, res) => {
   try {
     const { id } = req.params;
-    const { email, nama_lengkap, nim_nidn, prodi } = req.body;
-    const [result] = await db.query(
-      "UPDATE users SET email = ?, nama_lengkap = ?, nim_nidn = ?, prodi = ? WHERE id = ? AND role = 'MAHASISWA'",
-      [email, nama_lengkap, nim_nidn, prodi || null, id]
-    );
+    const { email, nama_lengkap, nim_nidn, prodi, password } = req.body;
+    const cleanEmail = email ? email.trim() : '';
+    const cleanNama = nama_lengkap ? nama_lengkap.trim() : '';
+    const cleanNim = nim_nidn ? String(nim_nidn).trim() : '';
+    const cleanProdi = prodi ? prodi.trim() : null;
+
+    if (!cleanEmail || !cleanNama || !cleanNim) {
+      return res.status(400).json({ message: 'Email, nama lengkap, dan NIM wajib diisi.' });
+    }
+    if (!isAcademicEmail(cleanEmail)) {
+      return res.status(400).json({ message: 'Email wajib menggunakan domain akademik (*.ac.id).' });
+    }
+
+    let result;
+    if (password && password.trim().length > 0) {
+      const passwordHash = await bcrypt.hash(password, 10);
+      [result] = await db.query(
+        "UPDATE users SET email = ?, nama_lengkap = ?, nim_nidn = ?, prodi = ?, password_hash = ? WHERE id = ? AND role = 'MAHASISWA'",
+        [cleanEmail, cleanNama, cleanNim, cleanProdi, passwordHash, id]
+      );
+    } else {
+      [result] = await db.query(
+        "UPDATE users SET email = ?, nama_lengkap = ?, nim_nidn = ?, prodi = ? WHERE id = ? AND role = 'MAHASISWA'",
+        [cleanEmail, cleanNama, cleanNim, cleanProdi, id]
+      );
+    }
+
     if (result.affectedRows === 0) {
       return res.status(404).json({ message: 'Data mahasiswa tidak ditemukan.' });
     }
-    res.json({ message: 'Data mahasiswa berhasil diperbarui.' });
+
+    const [updatedRows] = await db.query(
+      'SELECT id, email, nama_lengkap, nim_nidn, prodi, role, created_at FROM users WHERE id = ?',
+      [id]
+    );
+    res.json({
+      message: 'Data mahasiswa berhasil diperbarui.',
+      data: updatedRows[0]
+    });
   } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ message: 'Email atau NIM sudah digunakan akun lain.' });
+    }
     res.status(500).json({ message: 'Gagal memperbarui data mahasiswa.', error: err.message });
   }
 };
