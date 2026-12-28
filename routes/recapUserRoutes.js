@@ -5,8 +5,8 @@ const { verifyToken, requireRole } = require('../middlewares/authMiddleware');
 
 router.use(verifyToken);
 
-// Rekap kehadiran
-router.get('/recaps/course/:courseId', recapUserController.getCourseAttendanceRecap);
+// Rekap kehadiran (khusus DOSEN)
+router.get('/recaps/course/:courseId', requireRole('DOSEN'), recapUserController.getCourseAttendanceRecap);
 
 // Profil saya
 router.get('/users/me', recapUserController.getMyProfile);
