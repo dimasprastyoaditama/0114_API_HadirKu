@@ -3,13 +3,62 @@ const db = require('../config/db');
 exports.getSessionAttendances = async (req, res) => {
   try {
     const { sessionId } = req.params;
-    const [sessions] = await db.query('SELECT * FROM class_sessions WHERE id = ?', [sessionId]);
+
+    await db.query(
+      `UPDATE class_sessions
+       SET status = 'CLOSED'
+       WHERE id = ? AND status = 'OPEN' AND TIMESTAMP(hari_tanggal, jam_tutup) < NOW()`,
+      [sessionId]
+    );
+
+    const [sessions] = await db.query(
+      `SELECT s.*, c.dosen_id
+       FROM class_sessions s
+       JOIN courses c ON s.course_id = c.id
+       WHERE s.id = ?`,
+      [sessionId]
+    );
     if (sessions.length === 0) {
       return res.status(404).json({ message: 'Sesi pertemuan tidak ditemukan.' });
     }
 
     const session = sessions[0];
-    const [rows] = await db.query(
+    const { dosen_id, ...sessionData } = session;
+
+    if (req.user.role === 'DOSEN') {
+      if (Number(dosen_id) !== Number(req.user.id)) {
+        return res.status(403).json({ message: 'Akses ditolak. Anda bukan dosen pengampu mata kuliah ini.' });
+      }
+      const [rows] = await db.query(
+        `SELECT COALESCE(a.id, 0) AS id,
+                ? AS session_id,
+                u.id AS mahasiswa_id,
+                u.nama_lengkap,
+                u.nim_nidn,
+                COALESCE(a.status, 'ALPA') AS status,
+                a.catatan,
+                a.waktu_presensi,
+                COALESCE(a.input_by, 'DOSEN') AS input_by
+         FROM course_enrollments ce
+         JOIN users u ON ce.mahasiswa_id = u.id
+         LEFT JOIN attendances a ON a.session_id = ? AND a.mahasiswa_id = u.id
+         WHERE ce.course_id = ?
+         ORDER BY u.nim_nidn ASC`,
+        [Number(sessionId), sessionId, session.course_id]
+      );
+      return res.json({ session: sessionData, data: rows });
+    }
+
+    // MAHASISWA: pastikan terdaftar di MK & hanya kembalikan data miliknya sendiri
+    const [enrolled] = await db.query(
+      'SELECT id FROM course_enrollments WHERE course_id = ? AND mahasiswa_id = ?',
+      [session.course_id, req.user.id]
+    );
+    if (enrolled.length === 0) {
+      return res.status(403).json({ message: 'Anda tidak terdaftar pada mata kuliah ini.' });
+    }
+
+    const [myRows] = await db.query(
       `SELECT COALESCE(a.id, 0) AS id,
               ? AS session_id,
               u.id AS mahasiswa_id,
@@ -19,15 +68,17 @@ exports.getSessionAttendances = async (req, res) => {
               a.catatan,
               a.waktu_presensi,
               COALESCE(a.input_by, 'DOSEN') AS input_by
-       FROM course_enrollments ce
-       JOIN users u ON ce.mahasiswa_id = u.id
+       FROM users u
        LEFT JOIN attendances a ON a.session_id = ? AND a.mahasiswa_id = u.id
-       WHERE ce.course_id = ?
-       ORDER BY u.nim_nidn ASC`,
-      [Number(sessionId), sessionId, session.course_id]
+       WHERE u.id = ?`,
+      [Number(sessionId), sessionId, req.user.id]
     );
 
-    res.json({ session, data: rows });
+    const myAttendanceStatus = myRows.length > 0 && Number(myRows[0].id) > 0 ? myRows[0].status : null;
+    res.json({
+      session: { ...sessionData, my_attendance_status: myAttendanceStatus },
+      data: myRows
+    });
   } catch (err) {
     res.status(500).json({ message: 'Gagal memuat data kehadiran.', error: err.message });
   }
@@ -99,5 +150,30 @@ exports.recordByDosen = async (req, res) => {
     res.json({ message: `Status kehadiran mahasiswa diperbarui menjadi ${status}.` });
   } catch (err) {
     res.status(500).json({ message: 'Gagal menyimpan status kehadiran.', error: err.message });
+  }
+};
+
+exports.deleteAttendance = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const [rows] = await db.query(
+      `SELECT a.id, c.dosen_id
+       FROM attendances a
+       JOIN class_sessions s ON a.session_id = s.id
+       JOIN courses c ON s.course_id = c.id
+       WHERE a.id = ?`,
+      [id]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ message: 'Data presensi tidak ditemukan.' });
+    }
+    if (Number(rows[0].dosen_id) !== Number(req.user.id)) {
+      return res.status(403).json({ message: 'Akses ditolak. Anda bukan dosen pengampu mata kuliah ini.' });
+    }
+
+    await db.query('DELETE FROM attendances WHERE id = ?', [id]);
+    res.json({ message: 'Data presensi berhasil dihapus.' });
+  } catch (err) {
+    res.status(500).json({ message: 'Gagal menghapus data presensi.', error: err.message });
   }
 };
