@@ -20,7 +20,7 @@ Berikut adalah linimasa pengembangan proyek 0114_API_HadirKu yang direkonstruksi
 
 * **Dokumentasi Repositori & Sinkronisasi Sistem:** Finalisasi dokumentasi `README.md` backend dan penyelarasan riwayat progres dengan klien mobile `0114_HadirKu`.
 
-### Minggu 4 (28 Desember 2026)
+📅 **Minggu 4 (28 Desember 2026)**
 
 * **Keamanan, Otorisasi & Perbaikan Final Backend** ( `817b25c`, `94c789c`, `66cf8f2`, `1a6646b`, `646563e`, `d8962fa` ):
   * Menambahkan opsi `dateStrings: true` pada konfigurasi pool database MySQL (`config/db.js`) untuk mencegah pergeseran zona waktu DATE/DATETIME.
