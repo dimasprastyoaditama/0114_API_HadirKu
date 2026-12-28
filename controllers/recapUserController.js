@@ -48,6 +48,7 @@ exports.getCourseAttendanceRecap = async (req, res) => {
 
     res.json({ course: courses[0], total_pertemuan: totalPertemuan, data: recap });
   } catch (err) {
+    console.error('GET RECAP ERROR:', err);
     res.status(500).json({ message: 'Gagal memuat rekap kehadiran.', error: err.message });
   }
 };
@@ -65,6 +66,7 @@ exports.getAllStudents = async (req, res) => {
     );
     res.json({ data: rows });
   } catch (err) {
+    console.error('GET ALL STUDENTS ERROR:', err);
     res.status(500).json({ message: 'Gagal memuat data mahasiswa.', error: err.message });
   }
 };
@@ -101,6 +103,7 @@ exports.createStudent = async (req, res) => {
       data: createdRows[0]
     });
   } catch (err) {
+    console.error('CREATE STUDENT ERROR:', err);
     if (err.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({ message: 'Email atau NIM sudah terdaftar.' });
     }
@@ -125,17 +128,19 @@ exports.updateStudent = async (req, res) => {
     }
 
     let result;
-    if (password && password.trim().length > 0) {
-      const passwordHash = await bcrypt.hash(password, 10);
-      [result] = await db.query(
+    if (password && String(password).trim().length > 0) {
+      const passwordHash = await bcrypt.hash(String(password), 10);
+      const [resUpdate] = await db.query(
         "UPDATE users SET email = ?, nama_lengkap = ?, nim_nidn = ?, prodi = ?, password_hash = ? WHERE id = ? AND role = 'MAHASISWA'",
         [cleanEmail, cleanNama, cleanNim, cleanProdi, passwordHash, id]
       );
+      result = resUpdate;
     } else {
-      [result] = await db.query(
+      const [resUpdate] = await db.query(
         "UPDATE users SET email = ?, nama_lengkap = ?, nim_nidn = ?, prodi = ? WHERE id = ? AND role = 'MAHASISWA'",
         [cleanEmail, cleanNama, cleanNim, cleanProdi, id]
       );
+      result = resUpdate;
     }
 
     if (result.affectedRows === 0) {
@@ -151,6 +156,7 @@ exports.updateStudent = async (req, res) => {
       data: updatedRows[0]
     });
   } catch (err) {
+    console.error('UPDATE STUDENT ERROR:', err);
     if (err.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({ message: 'Email atau NIM sudah digunakan akun lain.' });
     }
@@ -167,6 +173,7 @@ exports.deleteStudent = async (req, res) => {
     }
     res.json({ message: 'Akun mahasiswa berhasil dihapus.' });
   } catch (err) {
+    console.error('DELETE STUDENT ERROR:', err);
     res.status(500).json({ message: 'Gagal menghapus akun mahasiswa.', error: err.message });
   }
 };
@@ -179,6 +186,7 @@ exports.getMyProfile = async (req, res) => {
     );
     res.json({ data: rows[0] });
   } catch (err) {
+    console.error('GET PROFILE ERROR:', err);
     res.status(500).json({ message: 'Gagal memuat profil.', error: err.message });
   }
 };
@@ -186,8 +194,8 @@ exports.getMyProfile = async (req, res) => {
 exports.updateMyProfile = async (req, res) => {
   try {
     const { nama_lengkap, nim_nidn, prodi, password } = req.body;
-    if (password && password.trim().length > 0) {
-      const passwordHash = await bcrypt.hash(password, 10);
+    if (password && String(password).trim().length > 0) {
+      const passwordHash = await bcrypt.hash(String(password), 10);
       await db.query(
         'UPDATE users SET nama_lengkap = ?, nim_nidn = ?, prodi = ?, password_hash = ? WHERE id = ?',
         [nama_lengkap, nim_nidn || null, prodi || null, passwordHash, req.user.id]
@@ -205,6 +213,7 @@ exports.updateMyProfile = async (req, res) => {
     );
     res.json({ message: 'Profil berhasil diperbarui.', data: rows[0] });
   } catch (err) {
+    console.error('UPDATE PROFILE ERROR:', err);
     res.status(500).json({ message: 'Gagal memperbarui profil.', error: err.message });
   }
 };
