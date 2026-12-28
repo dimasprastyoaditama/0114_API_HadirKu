@@ -21,7 +21,8 @@ exports.register = async (req, res) => {
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
-    const userRole = role === 'DOSEN' ? 'DOSEN' : 'MAHASISWA';
+    // Pendaftaran mandiri wajib selalu sebagai MAHASISWA (akun DOSEN diprovisikan admin di DB)
+    const userRole = 'MAHASISWA';
 
     const [result] = await db.query(
       'INSERT INTO users (email, password_hash, nama_lengkap, nim_nidn, prodi, role) VALUES (?, ?, ?, ?, ?, ?)',
