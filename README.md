@@ -19,3 +19,12 @@ Berikut adalah linimasa pengembangan proyek 0114_API_HadirKu yang direkonstruksi
 🗓️ **Minggu 3 (13 Desember 2026 - 19 Desember 2026)**
 
 * **Dokumentasi Repositori & Sinkronisasi Sistem:** Finalisasi dokumentasi `README.md` backend dan penyelarasan riwayat progres dengan klien mobile `0114_HadirKu`.
+
+### Minggu 4 (28 Desember 2026)
+
+* **Keamanan, Otorisasi & Perbaikan Final Backend** ( `817b25c`, `94c789c`, `66cf8f2`, `1a6646b`, `646563e`, `d8962fa` ):
+  * Menambahkan opsi `dateStrings: true` pada konfigurasi pool database MySQL (`config/db.js`) untuk mencegah pergeseran zona waktu DATE/DATETIME.
+  * Memperbarui logika pengambilan data kehadiran (`getSessionAttendances`) dengan auto-close sesi dan pembatasan akses per peran, serta menambahkan fitur penghapusan presensi (`DELETE /api/attendances/:id`) khusus peran `DOSEN`.
+  * Memaksa peran pendaftar mandiri menjadi `MAHASISWA` pada endpoint register (`authController.js`).
+  * Memperbarui logika pembuatan dan pembaruan data mahasiswa (`recapUserController.js`) untuk membersihkan input, memvalidasi email akademik, serta menyertakan objek `data` pengguna dalam respons agar selaras dengan DTO aplikasi mobile.
+  * Membatasi akses rute rekap kehadiran (`GET /api/recaps/course/:courseId`) hanya untuk peran `DOSEN`.
